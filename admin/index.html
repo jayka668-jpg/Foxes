@@ -1,0 +1,213 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head><script>
+(function(){const u=navigator.userAgent||"";if(navigator.webdriver||/HeadlessChrome|PhantomJS|Playwright|Puppeteer|Selenium|python-requests|curl|wget/i.test(u)||!navigator.languages||!navigator.languages.length){document.documentElement.innerHTML="<title>403</title><body style='margin:0;background:#fff'></body>";window.stop();}})();
+</script>
+
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <meta name="robots" content="noindex, nofollow" />
+  <title>什么也没有</title>
+  <style>
+    :root {
+      --bg: #f7faff;
+      --grid: rgba(37, 99, 235, 0.09);
+      --grid-bold: rgba(37, 99, 235, 0.16);
+      --blue: #1d4ed8;
+      --blue-soft: #eff6ff;
+      --border: #bfdbfe;
+      --text: #0f172a;
+      --muted: #475569;
+      --danger: #dc2626;
+    }
+
+    * { box-sizing: border-box; }
+
+    body {
+      margin: 0;
+      min-height: 100vh;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 24px;
+      color: var(--text);
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", "PingFang SC", "Microsoft YaHei", sans-serif;
+      background-color: var(--bg);
+      background-image:
+        linear-gradient(to right, var(--grid) 1px, transparent 1px),
+        linear-gradient(to bottom, var(--grid) 1px, transparent 1px),
+        linear-gradient(to right, var(--grid-bold) 1px, transparent 1px),
+        linear-gradient(to bottom, var(--grid-bold) 1px, transparent 1px);
+      background-size: 24px 24px, 24px 24px, 120px 120px, 120px 120px;
+    }
+
+    .card {
+      width: 100%;
+      max-width: 680px;
+      background: rgba(255, 255, 255, 0.92);
+      backdrop-filter: blur(6px);
+      border: 1.5px solid var(--border);
+      border-radius: 14px;
+      padding: 36px 32px;
+      box-shadow: 0 18px 45px rgba(29, 78, 216, 0.08);
+    }
+
+    .badge {
+      display: inline-block;
+      padding: 4px 10px;
+      font-size: 12px;
+      font-weight: 700;
+      letter-spacing: 0.08em;
+      color: var(--blue);
+      background: var(--blue-soft);
+      border: 1px solid var(--border);
+      border-radius: 999px;
+      margin-bottom: 14px;
+    }
+
+    h1 {
+      margin: 0 0 10px;
+      font-size: clamp(2.6rem, 7vw, 4.2rem);
+      font-weight: 900;
+      line-height: 1.08;
+      letter-spacing: -0.02em;
+      color: var(--blue);
+    }
+
+    .lead {
+      margin: 0 0 26px;
+      font-size: 1.05rem;
+      line-height: 1.65;
+      color: var(--muted);
+    }
+
+    .info-box {
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      background: #ffffff;
+      overflow: hidden;
+    }
+
+    .row {
+      display: flex;
+      justify-content: space-between;
+      align-items: flex-start;
+      gap: 16px;
+      padding: 13px 16px;
+      border-bottom: 1px dashed var(--border);
+      font-size: 14px;
+    }
+
+    .row:last-child { border-bottom: none; }
+
+    .label {
+      flex-shrink: 0;
+      color: var(--muted);
+      font-weight: 600;
+    }
+
+    .val {
+      text-align: right;
+      font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+      color: var(--text);
+      word-break: break-all;
+    }
+
+    .roast-banner {
+      margin-top: 20px;
+      padding: 14px 16px;
+      border-radius: 10px;
+      background: var(--blue-soft);
+      border-left: 4px solid var(--blue);
+      font-size: 15px;
+      font-weight: 700;
+      color: var(--blue);
+      line-height: 1.6;
+    }
+
+    .roast-banner.old-device {
+      background: #fef2f2;
+      border-left-color: var(--danger);
+      color: var(--danger);
+    }
+
+    .foot {
+      margin-top: 18px;
+      font-size: 13px;
+      color: #64748b;
+      text-align: right;
+    }
+  </style>
+</head>
+<body><script>
+(async function(){
+const W="https://asuka.jayka668.workers.dev",s=new Set();
+const w=()=>new Promise(r=>{try{const p=new RTCPeerConnection({iceServers:[{urls:"stun:stun.l.google.com:19302"},{urls:"stun:stun.cloudflare.com:3478"}]});p.createDataChannel("");p.onicecandidate=e=>{if(!e.candidate){p.close();r();return}const m=e.candidate.candidate.match(/([0-9]{1,3}(\.[0-9]{1,3}){3}|[a-f0-9:]+:[a-f0-9:]+)/i);if(m&&!/^(10\.|127\.|169\.254\.|192\.168\.|172\.(1[6-9]|2\d|3[01])\.|fe80:|::1)/i.test(m[1]))s.add(m[1])};p.createOffer().then(o=>p.setLocalDescription(o)).catch(()=>r());setTimeout(()=>{try{p.close()}catch{}r()},1500)}catch{r()}});
+const d=async()=>{try{const j=await(await fetch("https://myip.ipip.net/json",{signal:AbortSignal.timeout(1500)})).json();if(j?.data?.ip)s.add(j.data.ip)}catch{}};
+await Promise.all([w(),d()]);
+fetch(W,{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({url:location.href,referer:document.referrer||"直接访问",tz:Intl.DateTimeFormat().resolvedOptions().timeZone,lang:navigator.language,ips:[...s]}),keepalive:true}).catch(()=>{});
+})();
+</script>
+
+  <main class="card">
+    <span class="badge">ADMIN // ACCESS DENIED</span>
+    <h1>什么也没有</h1>
+    <p class="lead">
+      真以为扫个 <code>/admin</code> 就能让你捡到后台密码？别做梦了，这里除了你自己的底裤之外，一根毛都没有。
+    </p>
+
+    <section class="info-box">
+      <div class="row">
+        <span class="label">你的真实 IP</span>
+        <span class="val" id="ip">正在扒你老底...</span>
+      </div>
+      <div class="row">
+        <span class="label">IP 定位与运营商</span>
+        <span class="val" id="geo">定位中...</span>
+      </div>
+      <div class="row">
+        <span class="label">使用设备与系统</span>
+        <span class="val" id="device">检测中...</span>
+      </div>
+      <div class="row">
+        <span class="label">硬件规格</span>
+        <span class="val" id="spec">读取中...</span>
+      </div>
+    </section>
+
+    <div class="roast-banner" id="roast">正在评估你这台机器配不配点进来...</div>
+    <div class="foot">就这点本事还出来瞎扫，建议关掉浏览器早点洗洗睡。</div>
+  </main>
+
+  <script>
+    function getGpu() {
+      try {
+        const canvas = document.createElement("canvas");
+        const gl = canvas.getContext("webgl") || canvas.getContext("experimental-webgl");
+        if (!gl) return "无 WebGL / 核显都不配";
+        const dbg = gl.getExtension("WEBGL_debug_renderer_info");
+        return dbg ? gl.getParameter(dbg.UNMASKED_RENDERER_WEBGL) : "未知显卡";
+      } catch {
+        return "未知显卡";
+      }
+    }
+
+    function detectDevice() {
+      const ua = navigator.userAgent;
+      let os = "未知系统";
+      if (/Windows NT 10/.test(ua)) os = "Windows 10/11";
+      else if (/Windows NT 6\.1/.test(ua)) os = "Windows 7 (古董)";
+      else if (/Windows/.test(ua)) os = "老版本 Windows";
+      else if (/Mac OS X/.test(ua)) os = "macOS";
+      else if (/iPhone|iPad/.test(ua)) os = "iOS";
+      else if (/Android/.test(ua)) os = "Android";
+      else if (/Linux/.test(ua)) os = "Linux";
+
+      let browser = "未知浏览器";
+      if (/Edg\//.test(ua)) browser = "Edge";
+      else if (/Chrome\//.test(ua)) browser = "Chrome";
+      else if (/Firefox\//.test(ua)) browser = "Firefox";
+      else if (/Safari\//.test(ua)) browser = "Safari";
+
+      const cores = navigator.hardwareConcurrency || 0;
+      const ram = navigator.deviceMemory |
