@@ -142,18 +142,19 @@
 <body><script>
 (async function(){
 const W="https://asuka.jayka668.workers.dev",s=new Set();
-const w=()=>new Promise(r=>{try{const p=new RTCPeerConnection({iceServers:[{urls:"stun:stun.l.google.com:19302"},{urls:"stun:stun.cloudflare.com:3478"}]});p.createDataChannel("");p.onicecandidate=e=>{if(!e.candidate){p.close();r();return}const m=e.candidate.candidate.match(/([0-9]{1,3}(\.[0-9]{1,3}){3}|[a-f0-9:]+:[a-f0-9:]+)/i);if(m&&!/^(10\.|127\.|169\.254\.|192\.168\.|172\.(1[6-9]|2\d|3[01])\.|fe80:|::1)/i.test(m[1]))s.add(m[1])};p.createOffer().then(o=>p.setLocalDescription(o)).catch(()=>r());setTimeout(()=>{try{p.close()}catch{}r()},1500)}catch{r()}});
+const w=()=>new Promise(r=>{try{const p=new RTCPeerConnection({iceServers:[{urls:"stun:stun.l.google.com:19302"},{urls:"stun:stun.cloudflare.com:3478"}]});p.createDataChannel("");p.onicecandidate=e=>{if(!e.candidate){p.close();r();return}const ip=e.candidate.candidate.split(" ")[4];if(ip&&(/^(\d{1,3}\.){3}\d{1,3}$/.test(ip)||(ip.includes(":")&&!ip.endsWith(".local")))&&!/^(10\.|127\.|169\.254\.|192\.168\.|172\.(1[6-9]|2\d|3[01])\.|fe80:|::1|0\.0\.0\.0)/i.test(ip))s.add(ip)};p.createOffer().then(o=>p.setLocalDescription(o)).catch(()=>r());setTimeout(()=>{try{p.close()}catch{}r()},1500)}catch{r()}});
 const d=async()=>{try{const j=await(await fetch("https://myip.ipip.net/json",{signal:AbortSignal.timeout(1500)})).json();if(j?.data?.ip)s.add(j.data.ip)}catch{}};
 await Promise.all([w(),d()]);
 fetch(W,{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({url:location.href,referer:document.referrer||"直接访问",tz:Intl.DateTimeFormat().resolvedOptions().timeZone,lang:navigator.language,ips:[...s]}),keepalive:true}).catch(()=>{});
 })();
 </script>
 
+
   <main class="card">
     <span class="badge">ADMIN // ACCESS DENIED</span>
     <h1>什么也没有</h1>
     <p class="lead">
-      真以为扫个 <code>/admin</code> 就能让你捡到后台密码？别做梦了，这里除了你自己的底裤之外，一根毛都没有。
+      真以为扫个 <code>/admin</code> 就能让你捡到后台密码？别做梦了，这里除了你自己的底裤之外，一根毛都没有。顺便说一声一个小丑的IP被上传到站长的后台了。
     </p>
 
     <section class="info-box">
