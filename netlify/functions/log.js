@@ -75,19 +75,36 @@ async function checkTor(ip) {
 }
 
 async function getGeo(ip) {
-  const [a, v] = await Promise.all([
-    fetch(`http://ip-api.com/json/${encodeURIComponent(ip)}?lang=zh-CN&fields=status,country,countryCode,regionName,city,district,isp,org,as,proxy,hosting`).then((r) => r.json()).catch(() => null),
-    fetch(`https://api.vore.top/api/IPdata?ip=${encodeURIComponent(ip)}`).then((r) => r.json()).catch(() => null),
+  const [a, p, i9] = await Promise.all([
+    fetch(`http://ip-api.com/json/${encodeURIComponent(ip)}?lang=zh-CN&fields=status,country,countryCode,regionName,city,district,isp,org,as,proxy,hosting`, { signal: AbortSignal.timeout(2500) }).then((r) => r.json()).catch(() => null),
+    fetch(`https://whois.pconline.com.cn/ipJson.jsp?ip=${encodeURIComponent(ip)}&json=true`, { signal: AbortSignal.timeout(2500) }).then(async (r) => JSON.parse(new TextDecoder("gbk").decode(await r.arrayBuffer()))).catch(() => null),
+    fetch(`https://ip9.com.cn/get?ip=${encodeURIComponent(ip)}`, { signal: AbortSignal.timeout(2500) }).then((r) => r.json()).catch(() => null),
   ]);
+
   const risk = a?.proxy || a?.hosting ? " [⚠️疑似VPN/代理/机房]" : "";
-  if (v?.code === 200 && v.ipdata && (a?.countryCode === "CN" || !a || a.status !== "success")) {
-    const d = v.ipdata;
-    const reg = ["中国", d.info1, d.info2, d.info3].filter(Boolean).join(" / ") + (d.isp ? ` · ${d.isp}` : "");
-    return { region: reg, isp: a?.as || d.isp || "未知", risk };
+  const isCN = a?.countryCode === "CN" || i9?.data?.country_code === "cn" || (p?.pro && !p?.err);
+
+  if (isCN) {
+    const prov = p?.pro || i9?.data?.prov || a?.regionName || "";
+    const city = p?.city || i9?.data?.city || a?.city || "";
+    const dist = p?.region || a?.district || "";
+    const ispName = i9?.data?.isp || (p?.addr ? p.addr.split(" ").slice(1).join(" ") : "") || a?.isp || "";
+    const parts = [...new Set(["中国", prov, city, dist].filter(Boolean))];
+    const reg = parts.join(" / ") + (ispName ? ` · ${ispName}` : "");
+    const isp = a?.as ? `${a.as}${ispName ? " · " + ispName : ""}` : ispName || "未知";
+    return { region: reg, isp, risk };
   }
+
   if (a?.status === "success") {
     const reg = [a.country, a.regionName, a.city, a.district].filter(Boolean).join(" / ") + (a.isp ? ` · ${a.isp}` : "");
     return { region: reg, isp: a.as ? `${a.as}${a.isp ? " · " + a.isp : ""}` : "未知", risk };
   }
+
+  if (i9?.ret === 200 && i9.data) {
+    const d = i9.data;
+    const reg = [...new Set([d.country, d.prov, d.city].filter(Boolean))].join(" / ") + (d.isp ? ` · ${d.isp}` : "");
+    return { region: reg, isp: d.isp || "未知", risk };
+  }
+
   return { region: "未知", isp: "未知", risk: "" };
 }
