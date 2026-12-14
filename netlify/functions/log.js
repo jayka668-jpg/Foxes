@@ -57,8 +57,13 @@ exports.handler = async (event) => {
     realIpMain ? checkTor(realIpMain) : false,
   ]);
 
-  const isTor = Boolean(exitTor || realTor);
-  const isVpn = !isTor && (exitGeo.isProxy || realIps.length > 0 || (tz === "Asia/Shanghai" && !exitGeo.isCN));
+    const isTor = Boolean(exitTor || realTor);
+  const sameStackReal = realIps.some((i) => i.includes(":") === exitIp.includes(":"));
+  const diffRegion = Boolean(realGeo && (exitGeo.isCN !== realGeo.isCN || exitGeo.region.split(" / ")[1] !== realGeo.region.split(" / ")[1]));
+  const isSplitVpn = !isTor && realIps.length > 0 && (exitGeo.isProxy || !exitGeo.isCN || sameStackReal || diffRegion);
+  const isGlobalVpn = !isTor && !isSplitVpn && (exitGeo.isProxy || (tz === "Asia/Shanghai" && !exitGeo.isCN));
+  const isVpn = isSplitVpn || isGlobalVpn;
+
   let path = "/";
   try { path = new URL(url).pathname || "/"; } catch {}
 
@@ -73,24 +78,32 @@ exports.handler = async (event) => {
       `🕵️ 真实 IP：${realIps.length ? realIps.join(", ") : "未检测到泄露"}`,
       ...(realGeo ? [`🧭 真实 IP 归属：${realGeo.region}`] : [])
     );
-  } else if (isVpn) {
+  } else if (isSplitVpn) {
     lines.push(
-      `🛡️ 连接类型：全局代理 / VPN`,
+      `🔀 连接类型：分流 VPN / 代理`,
       `📍 VPN 出口 IP：${exitIp}`,
       `🗺️ VPN 出口地区：${exitGeo.region}`,
       `🏢 VPN 出口网络：${exitGeo.isp}`,
-      `🕵️ 真实 IP：${realIps.length ? realIps.join(", ") : "未检测到泄露（可能全局接管）"}`,
+      `🕵️ 真实 IP：${realIps.join(", ")}`,
       ...(realGeo ? [`🧭 真实 IP 归属：${realGeo.region}`] : [])
     );
+  } else if (isGlobalVpn) {
+    lines.push(
+      `🛡️ 连接类型：全局代理 / VPN`,
+      `📍 全局代理出口 IP：${exitIp}`,
+      `🗺️ 出口地区：${exitGeo.region}`,
+      `🏢 出口网络：${exitGeo.isp}`
+    );
   } else {
-    const allReal = [exitIp, ...realIps].join(", ");
+    const allReal = [...new Set([exitIp, ...realIps])].join(", ");
     lines.push(
       `✅ 连接类型：直连真实 IP`,
       `🕵️ 真实 IP：${allReal}`,
-      `🧭 真实 IP 归属：${exitGeo.region}`,
-      `🏢 所属网络：${exitGeo.isp}`
+      `🧭 真实 IP 归属：${(realGeo || exitGeo).region}`,
+      `🏢 所属网络：${(realGeo || exitGeo).isp}`
     );
   }
+
 
   lines.push(
     `🕒 访客环境：${tz} · ${lang}`,
@@ -123,6 +136,8 @@ exports.handler = async (event) => {
       isCN: (realGeo || exitGeo).isCN,
       isTor,
       isVpn,
+      isSplitVpn,
+
     }),
   };
 };
@@ -164,21 +179,24 @@ async function getPconline(ip) {
 
 async function getGeo(ip) {
   const txKey = process.env.TENCENT_LBS_KEY;
-  const [tx, a, p, i9] = await Promise.all([
-    txKey ? getJson(`https://apis.map.qq.com/ws/location/v1/ip?ip=${encodeURIComponent(ip)}&key=${txKey}`) : null,
-    getJson(`http://ip-api.com/json/${encodeURIComponent(ip)}?lang=zh-CN&fields=status,country,countryCode,regionName,city,district,isp,org,as,proxy,hosting`),
-    getPconline(ip),
-    getJson(`https://ip9.com.cn/get?ip=${encodeURIComponent(ip)}`),
-  ]);
+  const [tx, a, p, i9, qf] = await Promise.all([
+  txKey ? getJson(`https://apis.map.qq.com/ws/location/v1/ip?ip=${encodeURIComponent(ip)}&key=${txKey}`) : null,
+  getJson(`http://ip-api.com/json/${encodeURIComponent(ip)}?lang=zh-CN&fields=status,country,countryCode,regionName,city,district,isp,org,as,proxy,hosting`),
+  getPconline(ip),
+  getJson(`https://ip9.com.cn/get?ip=${encodeURIComponent(ip)}`),
+  !ip.includes(":") ? getJson(`https://qifu-api.baidubce.com/ip/geo/v1/district?ip=${encodeURIComponent(ip)}`) : null,
+]);
 
   const isProxy = Boolean(a?.proxy || a?.hosting);
   const ad = tx?.status === 0 ? tx.result?.ad_info : null;
-  const isCN = ad?.nation === "中国" || a?.countryCode === "CN" || i9?.data?.country_code === "CN";
+  const isCN = ad?.nation === "中国" || a?.countryCode === "CN" || i9?.data?.country_code === "CN" || i9?.data?.country === "中国";
+
 
   if (isCN) {
     const prov = ad?.province || p?.pro || i9?.data?.prov || a?.regionName || "";
     const city = ad?.city || p?.city || i9?.data?.city || a?.city || "";
-    const dist = ad?.district || p?.region || a?.district || (p?.addr?.match(/([^省市\s]+?(?:区|县|旗))/)?.[1]) || "";
+    const dist = ad?.district || qf?.data?.district || p?.region || a?.district || (p?.addr?.match(/([^省市\s]+?(?:区|县|旗))/)?.[1]) || "";
+
     const ispName = i9?.data?.isp || (p?.addr ? p.addr.split(" ").slice(1).join(" ") : "") || a?.isp || "";
     const parts = [...new Set(["中国", prov, city, dist].filter(Boolean))];
     const reg = parts.join(" / ") + (ispName ? ` · ${ispName}` : "");
