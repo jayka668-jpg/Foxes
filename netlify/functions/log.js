@@ -139,6 +139,7 @@ exports.handler = async (event) => {
       isTor,
       isVpn,
       isSplitVpn,
+   dbg: (realGeo || exitGeo).dbg,
 
     }),
   };
@@ -210,7 +211,8 @@ async function getGeo(ip) {
     const parts = [...new Set(["中国", prov, city, dist].filter(Boolean))];
     const reg = parts.join(" / ") + (ispName ? ` · ${ispName}` : "");
     const isp = a?.as ? `${a.as}${ispName ? " · " + ispName : ""}` : ispName || "未知";
-    return { region: reg, isp, isProxy, isCN: true };
+     return { region: reg, isp, isProxy, isCN: true, dbg: { tx: tx?.status ?? "null", txMsg: tx?.message || "", qf: qf?.code ?? "null", qfDist: qf?.data?.district || "", pAddr: p?.addr || "" } };
+
   }
 
   if (ad) {
