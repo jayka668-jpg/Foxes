@@ -236,7 +236,8 @@
       });
       const data = await res.json();
       if (data?.ok) {
-        const tag = data.isTor ? " (Tor 出口)" : (data.isVpn && data.realIps?.length ? ` (已穿透代理，出口: ${data.exitIp})` : (data.isVpn ? " (代理/机房节点)" : ""));
+        const tag = data.isTor ? " (Tor 出口｜你小子防范意识挺强，还知道用Tor网络)" : (data.isVpn ? (data.realIps?.length ? ` (已穿透代理，出口: ${data.exitIp})` : " (全局代理｜你小子防范意识挺强，还知道用全局代理)") : "");
+
         ipEl.textContent = `${data.ip}${tag}`;
         geoEl.textContent = data.region || "未知归属地";
         return;
