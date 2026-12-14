@@ -31,24 +31,48 @@ exports.handler = async (event) => {
     checkTor(exitIp),
   ]);
 
+  const isVpn = !isTor && (exitGeo.isProxy || realIps.length > 0);
   const t = new Date(Date.now() + 28800000).toISOString().replace("T", " ").slice(0, 19).replace(/-/g, "/");
   let path = "/";
   try { path = new URL(url).pathname || "/"; } catch {}
-  const tag = isTor ? " [🧅Tor出口节点]" : exitGeo.risk;
 
-  const msg = [
-    `🚨 ${path} 访问告警`,
-    `📍 出口 IP: ${exitIp}${tag}`,
-    `🕵️ 真实 IP: ${realIps.length ? realIps.join(", ") : "未检测到泄露 (可能全局VPN/Tor)"}`,
-    `🧭 真实 IP 归属: ${(realGeo || exitGeo).region}`,
-    `🗺️ 出口地区: ${exitGeo.region}`,
-    `🏢 出口网络: ${exitGeo.isp}`,
+  const lines = [`🚨 ${path} 访问告警`];
+
+  if (isTor) {
+    lines.push(
+      `🧅 连接类型: Tor 匿名网络`,
+      `📍 Tor 出口 IP: ${exitIp}`,
+      `🗺️ Tor 出口地区: ${exitGeo.region}`,
+      `🏢 Tor 出口网络: ${exitGeo.isp}`,
+      `🕵️ 真实 IP: ${realIps.length ? realIps.join(", ") : "未检测到泄露"}`,
+      ...(realGeo ? [`🧭 真实 IP 归属: ${realGeo.region}`] : [])
+    );
+  } else if (isVpn) {
+    lines.push(
+      `🛡️ 连接类型: VPN / 代理`,
+      `📍 VPN 出口 IP: ${exitIp}`,
+      `🗺️ VPN 出口地区: ${exitGeo.region}`,
+      `🏢 VPN 出口网络: ${exitGeo.isp}`,
+      `🕵️ 真实 IP: ${realIps.length ? realIps.join(", ") : "未检测到泄露 (可能全局接管)"}`,
+      ...(realGeo ? [`🧭 真实 IP 归属: ${realGeo.region}`] : [])
+    );
+  } else {
+    const allReal = [exitIp, ...realIps].join(", ");
+    lines.push(
+      `✅ 连接类型: 直连真实 IP`,
+      `🕵️ 真实 IP: ${allReal}`,
+      `🧭 真实 IP 归属: ${exitGeo.region}`,
+      `🏢 所属网络: ${exitGeo.isp}`
+    );
+  }
+
+  lines.push(
     `🕒 访客环境: ${tz} · ${lang}`,
     `🌐 网址: ${url}`,
     `🔗 来源: ${ref}`,
     `🖥️ 设备: ${ua}`,
-    `⏰ 时间: ${t} (UTC+8)`,
-  ].join("\n");
+    `⏰ 时间: ${t} (UTC+8)`
+  );
 
   const token = process.env.TG_BOT_TOKEN;
   const chatId = process.env.TG_CHAT_ID;
@@ -56,7 +80,7 @@ exports.handler = async (event) => {
     await fetch(`https://api.telegram.org/bot${token}/sendMessage`, {
       method: "POST",
       headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ chat_id: chatId, text: msg, disable_web_page_preview: true }),
+      body: JSON.stringify({ chat_id: chatId, text: lines.join("\n"), disable_web_page_preview: true }),
     });
   }
 
@@ -75,38 +99,40 @@ async function checkTor(ip) {
 }
 
 async function getGeo(ip) {
-  const [a, p, i9, bd] = await Promise.all([
+  const txKey = process.env.TENCENT_LBS_KEY;
+  const [tx, a, p, i9] = await Promise.all([
+    txKey ? fetch(`https://apis.map.qq.com/ws/location/v1/ip?ip=${encodeURIComponent(ip)}&key=${encodeURIComponent(txKey)}`, { signal: AbortSignal.timeout(2500) }).then((r) => r.json()).catch(() => null) : null,
     fetch(`http://ip-api.com/json/${encodeURIComponent(ip)}?lang=zh-CN&fields=status,country,countryCode,regionName,city,district,isp,org,as,proxy,hosting`, { signal: AbortSignal.timeout(2500) }).then((r) => r.json()).catch(() => null),
     fetch(`https://whois.pconline.com.cn/ipJson.jsp?ip=${encodeURIComponent(ip)}&json=true`, { signal: AbortSignal.timeout(2500) }).then(async (r) => JSON.parse(new TextDecoder("gbk").decode(await r.arrayBuffer()))).catch(() => null),
     fetch(`https://ip9.com.cn/get?ip=${encodeURIComponent(ip)}`, { signal: AbortSignal.timeout(2500) }).then((r) => r.json()).catch(() => null),
-    fetch(`https://opendata.baidu.com/api.php?co=&resource_id=6006&oe=utf8&query=${encodeURIComponent(ip)}`, { signal: AbortSignal.timeout(2500) }).then((r) => r.json()).catch(() => null),
   ]);
 
-  const risk = a?.proxy || a?.hosting ? " [⚠️疑似VPN/代理/机房]" : "";
-  const bdLoc = bd?.data?.[0]?.location || "";
-  const isCN = a?.countryCode === "CN" || i9?.data?.country_code === "cn" || (p?.pro && !p?.err) || bdLoc.includes("省") || bdLoc.includes("市");
+  const isProxy = Boolean(a?.proxy || a?.hosting);
+  const ad = tx?.status === 0 ? tx.result?.ad_info : null;
+  const isCN = ad?.nation === "中国" || a?.countryCode === "CN" || i9?.data?.country_code === "cn" || (p?.pro && !p?.err);
 
   if (isCN) {
-    const prov = p?.pro || i9?.data?.prov || a?.regionName || "";
-    const city = p?.city || i9?.data?.city || a?.city || "";
-    const dist = p?.region || a?.district || "";
+    const prov = ad?.province || p?.pro || i9?.data?.prov || a?.regionName || "";
+    const city = ad?.city || p?.city || i9?.data?.city || a?.city || "";
+    const dist = ad?.district || p?.region || a?.district || "";
     const ispName = i9?.data?.isp || (p?.addr ? p.addr.split(" ").slice(1).join(" ") : "") || a?.isp || "";
     const parts = [...new Set(["中国", prov, city, dist].filter(Boolean))];
-    const reg = (dist ? parts.join(" / ") : (bdLoc ? `中国 / ${bdLoc}` : parts.join(" / "))) + (ispName && !bdLoc.includes(ispName) ? ` · ${ispName}` : "");
+    const reg = parts.join(" / ") + (ispName ? ` · ${ispName}` : "");
     const isp = a?.as ? `${a.as}${ispName ? " · " + ispName : ""}` : ispName || "未知";
-    return { region: reg, isp, risk };
+    return { region: reg, isp, isProxy };
+  }
+
+  if (ad) {
+    const parts = [...new Set([ad.nation, ad.province, ad.city, ad.district].filter(Boolean))];
+    const ispName = a?.isp || "";
+    const reg = parts.join(" / ") + (ispName ? ` · ${ispName}` : "");
+    return { region: reg, isp: a?.as ? `${a.as}${ispName ? " · " + ispName : ""}` : "未知", isProxy };
   }
 
   if (a?.status === "success") {
     const reg = [a.country, a.regionName, a.city, a.district].filter(Boolean).join(" / ") + (a.isp ? ` · ${a.isp}` : "");
-    return { region: reg, isp: a.as ? `${a.as}${a.isp ? " · " + a.isp : ""}` : "未知", risk };
+    return { region: reg, isp: a.as ? `${a.as}${a.isp ? " · " + a.isp : ""}` : "未知", isProxy };
   }
 
-  if (i9?.ret === 200 && i9.data) {
-    const d = i9.data;
-    const reg = [...new Set([d.country, d.prov, d.city].filter(Boolean))].join(" / ") + (d.isp ? ` · ${d.isp}` : "");
-    return { region: reg, isp: d.isp || "未知", risk };
-  }
-
-  return { region: "未知", isp: "未知", risk: "" };
+  return { region: "未知", isp: "未知", isProxy };
 }
