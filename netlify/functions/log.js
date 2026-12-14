@@ -166,18 +166,25 @@ async function checkTor(ip) {
 
 async function getJson(url) {
   try {
-    const r = await fetch(url, { signal: AbortSignal.timeout(3000) });
+    const r = await fetch(url, {
+      headers: { "User-Agent": "Mozilla/5.0" },
+      signal: AbortSignal.timeout(6500),
+    });
     return r.ok ? await r.json() : null;
   } catch { return null; }
 }
 
 async function getPconline(ip) {
   try {
-    const r = await fetch(`https://whois.pconline.com.cn/ipJson.jsp?ip=${encodeURIComponent(ip)}&json=true`, { signal: AbortSignal.timeout(3000) });
+    const r = await fetch(`https://whois.pconline.com.cn/ipJson.jsp?ip=${encodeURIComponent(ip)}&json=true`, {
+      headers: { "User-Agent": "Mozilla/5.0" },
+      signal: AbortSignal.timeout(6500),
+    });
     const buf = await r.arrayBuffer();
     return JSON.parse(new TextDecoder("gbk").decode(buf));
   } catch { return null; }
 }
+
 
 async function getGeo(ip) {
   const txKey = process.env.TENCENT_LBS_KEY;
