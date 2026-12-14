@@ -190,4 +190,14 @@ async function getGeo(ip) {
     const parts = [...new Set([ad.nation, ad.province, ad.city, ad.district].filter(Boolean))];
     const ispName = a?.isp || "";
     const reg = parts.join(" / ") + (ispName ? ` · ${ispName}` : "");
-    return 
+        return { region: reg, isp: a?.as ? `${a.as}${ispName ? " · " + ispName : ""}` : ispName || "未知", isProxy, isCN: false };
+  }
+
+  if (a?.status === "success") {
+    const reg = [a.country, a.regionName, a.city, a.district].filter(Boolean).join(" / ") + (a.isp ? ` · ${a.isp}` : "");
+    return { region: reg, isp: a.as ? `${a.as}${a.isp ? " · " + a.isp : ""}` : a.isp || "未知", isProxy, isCN: false };
+  }
+
+  return { region: "未知", isp: "未知", isProxy, isCN: false };
+}
+
