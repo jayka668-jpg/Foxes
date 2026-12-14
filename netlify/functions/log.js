@@ -47,7 +47,8 @@ exports.handler = async (event) => {
   const tz = body.tz || "未知时区";
   const lang = body.lang || "未知语言";
   const ips = Array.isArray(body.ips) ? body.ips : [];
-  const realIps = [...new Set(ips.filter((i) => i && i !== exitIp))];
+    const isPub = (i) => i && i !== exitIp && !/^(10\.|127\.|192\.168\.|169\.254\.|172\.(1[6-9]|2\d|3[01])\.|100\.(6[4-9]|[7-9]\d|1[01]\d|12[0-7])\.|fc|fd|fe80)/i.test(i);
+  const realIps = [...new Set(ips.filter(isPub))];
   const realIpMain = realIps.find((i) => !i.includes(":")) || realIps[0] || "";
 
   const [exitGeo, realGeo, exitTor, realTor] = await Promise.all([
@@ -57,12 +58,13 @@ exports.handler = async (event) => {
     realIpMain ? checkTor(realIpMain) : false,
   ]);
 
-    const isTor = Boolean(exitTor || realTor);
-  const sameStackReal = realIps.some((i) => i.includes(":") === exitIp.includes(":"));
-  const diffRegion = Boolean(realGeo && (exitGeo.isCN !== realGeo.isCN || exitGeo.region.split(" / ")[1] !== realGeo.region.split(" / ")[1]));
-  const isSplitVpn = !isTor && realIps.length > 0 && (exitGeo.isProxy || !exitGeo.isCN || sameStackReal || diffRegion);
-  const isGlobalVpn = !isTor && !isSplitVpn && (exitGeo.isProxy || (tz === "Asia/Shanghai" && !exitGeo.isCN));
+  const normProv = (r) => (r.split(" / ")[1] || "").replace(/(省|市|自治区|壮族|回族|维吾尔|特别行政区)/g, "");
+  const isTor = Boolean(exitTor || realTor);
+  const cnSplit = Boolean(exitGeo.isCN && realGeo?.isCN && normProv(exitGeo.region) && normProv(realGeo.region) && normProv(exitGeo.region) !== normProv(realGeo.region));
+  const isSplitVpn = !isTor && ((!exitGeo.isCN && Boolean(realGeo?.isCN)) || cnSplit);
+  const isGlobalVpn = !isTor && !isSplitVpn && !exitGeo.isCN && (exitGeo.isProxy || tz === "Asia/Shanghai" || /^zh/i.test(lang));
   const isVpn = isSplitVpn || isGlobalVpn;
+
 
   let path = "/";
   try { path = new URL(url).pathname || "/"; } catch {}
