@@ -140,6 +140,8 @@
   </style>
 </head>
 <body><script>
+  window.addEventListener("DOMContentLoaded", function () {
+
   function getGpu() {
     try {
       const c = document.createElement("canvas");
@@ -252,7 +254,8 @@
 
     ipEl.textContent = [...s][0] || "已被你拦截";
     geoEl.textContent = "归属地已被记录在后台";
-  })();
+  })(); });
+
 </script>
 
 
