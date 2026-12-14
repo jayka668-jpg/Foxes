@@ -139,7 +139,7 @@ exports.handler = async (event) => {
       isTor,
       isVpn,
       isSplitVpn,
-   dbg: (realGeo || exitGeo).dbg,
+      dbg: (realGeo || exitGeo).dbg,
 
     }),
   };
