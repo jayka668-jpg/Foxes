@@ -84,7 +84,22 @@ exports.handler = async (event) => {
     });
   }
 
-  return { statusCode: 200, headers: cors, body: '{"ok":true}' };
+    return {
+    statusCode: 200,
+    headers: cors,
+    body: JSON.stringify({
+      ok: true,
+      ip: realIps[0] || exitIp,
+      exitIp,
+      realIps,
+      region: (realGeo || exitGeo).region,
+      exitRegion: exitGeo.region,
+      isp: (realGeo || exitGeo).isp,
+      isTor,
+      isVpn,
+    }),
+  };
+
 };
 
 async function checkTor(ip) {
