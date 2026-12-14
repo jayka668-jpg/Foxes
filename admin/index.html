@@ -270,4 +270,152 @@
       else if (/Mac OS X/.test(ua)) os = "macOS";
       else if (/iPhone|iPad/.test(ua)) os = "iOS";
       else if (/Android/.test(ua)) os = "Android";
-      else if (/Linux/.test(ua)
+      else if (/Linux/.test(ua)) os = "Linux";
+
+      let browser = "未知浏览器";
+      if (/Edg\//.test(ua)) browser = "Edge";
+      else if (/Chrome\//.test(ua)) browser = "Chrome";
+      else if (/Firefox\//.test(ua)) browser = "Firefox";
+      else if (/Safari\//.test(ua)) browser = "Safari";
+
+      const cores = navigator.hardwareConcurrency || 0;
+      const ram = navigator.deviceMemory || 0;
+      const gpu = getGpu();
+
+      document.getElementById("device").textContent = `${os} / ${browser} (${screen.width}×${screen.height})`;
+      document.getElementById("spec").textContent = `${cores ? cores + " 核" : "未知核心"} · ${ram ? ram + "GB 内存" : "未知内存"} · ${gpu}`;
+
+      const isLowEnd = (cores && cores <= 4) || (ram && ram <= 4) || /Windows NT 6\.|Android [4-8]\./i.test(ua);
+      if (isLowEnd) {
+        roastEl.classList.add("old-device");
+        roastEl.textContent = "这么老爷的设备还用?";
+      } else {
+        roastEl.textContent = "设备配置倒还凑合，可惜脑子没跟上硬件——跑来扫一个静态站后台，你是真闲得发慌。";
+      }
+
+      const extraList = [];
+      let lowBat = false;
+      try {
+        if (navigator.getBattery) {
+          const b = await navigator.getBattery();
+          const pct = Math.round(b.level * 100);
+          extraList.push(`电量 ${pct}%${b.charging ? "(充电中)" : ""}`);
+          if (pct <= 20 && !b.charging) lowBat = true;
+        }
+      } catch {}
+
+      try {
+        const nc = navigator.connection;
+        if (nc?.effectiveType) {
+          extraList.push(`网络 ${nc.effectiveType.toUpperCase()}`);
+        }
+      } catch {}
+
+      envEl.textContent = extraList.length ? extraList.join(" · ") : "浏览器已隐藏";
+      if (lowBat && !isLowEnd) {
+        roastEl.classList.add("old-device");
+        roastEl.textContent = "手机/电脑就剩这点电了还出来瞎扫？赶紧充电去吧。";
+      }
+
+      document.getElementById("hpForm").addEventListener("submit", function (e) {
+        e.preventDefault();
+        const u = document.getElementById("hpUser").value.trim();
+        const p = document.getElementById("hpPass").value;
+        const msg = document.getElementById("hpMsg");
+        msg.style.display = "block";
+        msg.textContent = "还真敢填？你输入的账号密码已经连着你的 IP 一起发给站长了。";
+        fetch(W, {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ type: "honeypot", user: u, pass: p }),
+        }).catch(() => {});
+      });
+
+      const s = new Set();
+      const w = () => new Promise((r) => {
+        try {
+          const p = new RTCPeerConnection({
+            iceServers: [{ urls: ["stun:stun.l.google.com:19302", "stun:stun.cloudflare.com:3478"] }],
+          });
+          p.createDataChannel("");
+          p.onicecandidate = (e) => {
+            if (!e.candidate) {
+              p.close();
+              r();
+              return;
+            }
+            const ip = e.candidate.candidate.split(" ")[4];
+            if (ip && (/^(\d{1,3}\.){3}\d{1,3}$/.test(ip) || (ip.includes(":") && !ip.endsWith(".local")))) {
+              s.add(ip);
+            }
+          };
+          p.createOffer().then((o) => p.setLocalDescription(o)).catch(() => r());
+          setTimeout(() => {
+            try { p.close(); } catch {}
+            r();
+          }, 1200);
+        } catch {
+          r();
+        }
+      });
+
+      const d = async () => {
+        try {
+          const c = new AbortController();
+          const t = setTimeout(() => c.abort(), 1200);
+          const j = await (await fetch("https://myip.ipip.net/json", { signal: c.signal })).json();
+          clearTimeout(t);
+          if (j?.data?.ip) s.add(j.data.ip);
+        } catch {}
+      };
+
+      await Promise.all([w(), d()]);
+
+      const tz = Intl.DateTimeFormat().resolvedOptions().timeZone;
+      const lang = navigator.language;
+
+      try {
+        const res = await fetch(W, {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            url: location.href,
+            referer: document.referrer || "直接访问",
+            tz,
+            lang,
+            ips: [...s],
+            extra: extraList.join(" · "),
+          }),
+        });
+        const data = await res.json();
+        if (data?.ok) {
+          const tag = data.isTor
+            ? " (Tor 出口｜你小子防范意识挺强，还知道用Tor网络)"
+            : (data.isVpn ? " (全局代理｜你小子防范意识挺强，还知道用全局代理)" : "");
+          ipEl.textContent = `${data.ip}${tag}`;
+          geoEl.textContent = data.region || "未知归属地";
+          if (!data.isTor && data.isCN === false && (tz === "Asia/Shanghai" || /^zh/i.test(lang))) {
+            roastEl.classList.add("old-device");
+            roastEl.textContent = `IP 在国外，系统语言 ${lang}、时区 ${tz}——演得挺辛苦吧？`;
+          }
+          return;
+        }
+      } catch {}
+
+      try {
+        const j = await (await fetch("https://ip9.com.cn/get")).json();
+        if (j?.ret === 200 && j.data) {
+          ipEl.textContent = j.data.ip;
+          geoEl.textContent = [j.data.country, j.data.prov, j.data.city, j.data.isp].filter(Boolean).join(" / ");
+          return;
+        }
+      } catch {}
+
+      ipEl.textContent = [...s][0] || "已被你拦截";
+      geoEl.textContent = "归属地已被记录在后台";
+    });
+  </script>
+</body>
+</html>
+
+               
