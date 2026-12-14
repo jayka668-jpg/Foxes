@@ -18,6 +18,30 @@ exports.handler = async (event) => {
     try { body = JSON.parse(event.body); } catch {}
   }
 
+  const t = new Date(Date.now() + 28800000).toISOString().replace("T", " ").slice(0, 19);
+  const token = process.env.TG_BOT_TOKEN;
+  const chatId = process.env.TG_CHAT_ID;
+
+  if (body.type === "honeypot") {
+    const exitGeo = await getGeo(exitIp);
+    const hpLines = [
+      `🍯 /admin/ 蜜罐表单捕获`,
+      `👤 尝试账号：${body.user || "(空)"}`,
+      `🔑 尝试密码：${body.pass || "(空)"}`,
+      `📍 来源 IP：${exitIp}（${exitGeo.region}）`,
+      `🖥️ 设备：${ua}`,
+      `⏰ 时间：${t} (UTC+8)`,
+    ];
+    if (token && chatId) {
+      await fetch(`https://api.telegram.org/bot${token}/sendMessage`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ chat_id: chatId, text: hpLines.join("\n"), disable_web_page_preview: true }),
+      }).catch(() => {});
+    }
+    return { statusCode: 200, headers: cors, body: JSON.stringify({ ok: true }) };
+  }
+
   const url = body.url || event.rawUrl || "https://asuka.qd.je/";
   const ref = body.referer || h["referer"] || "直接访问";
   const tz = body.tz || "未知时区";
@@ -26,14 +50,15 @@ exports.handler = async (event) => {
   const realIps = [...new Set(ips.filter((i) => i && i !== exitIp))];
   const realIpMain = realIps.find((i) => !i.includes(":")) || realIps[0] || "";
 
-  const [exitGeo, realGeo, isTor] = await Promise.all([
+  const [exitGeo, realGeo, exitTor, realTor] = await Promise.all([
     getGeo(exitIp),
     realIpMain ? getGeo(realIpMain) : null,
     checkTor(exitIp),
+    realIpMain ? checkTor(realIpMain) : false,
   ]);
 
+  const isTor = Boolean(exitTor || realTor);
   const isVpn = !isTor && (exitGeo.isProxy || realIps.length > 0 || (tz === "Asia/Shanghai" && !exitGeo.isCN));
-  const t = new Date(Date.now() + 28800000).toISOString().replace("T", " ").slice(0, 19);
   let path = "/";
   try { path = new URL(url).pathname || "/"; } catch {}
 
@@ -69,14 +94,13 @@ exports.handler = async (event) => {
 
   lines.push(
     `🕒 访客环境：${tz} · ${lang}`,
+    ...(body.extra ? [`🔋 终端状态：${body.extra}`] : []),
     `🌐 网址：${url}`,
     `🔗 来源：${ref}`,
     `🖥️ 设备：${ua}`,
     `⏰ 时间：${t} (UTC+8)`
   );
 
-  const token = process.env.TG_BOT_TOKEN;
-  const chatId = process.env.TG_CHAT_ID;
   if (token && chatId) {
     await fetch(`https://api.telegram.org/bot${token}/sendMessage`, {
       method: "POST",
@@ -96,6 +120,7 @@ exports.handler = async (event) => {
       region: (realGeo || exitGeo).region,
       exitRegion: exitGeo.region,
       isp: (realGeo || exitGeo).isp,
+      isCN: (realGeo || exitGeo).isCN,
       isTor,
       isVpn,
     }),
@@ -103,20 +128,29 @@ exports.handler = async (event) => {
 };
 
 async function checkTor(ip) {
+  if (!ip || ip === "Unknown") return false;
   try {
     if (!torSet || Date.now() > torExp) {
-      const txt = await (await fetch("https://check.torproject.org/torbulkexitlist", { signal: AbortSignal.timeout(3500) })).text();
-      torSet = new Set(txt.split(/\s+/).filter(Boolean));
-      torExp = Date.now() + 600000;
+      const r = await fetch("https://check.torproject.org/torbulkexitlist", { signal: AbortSignal.timeout(5000) });
+      if (r.ok) {
+        const txt = await r.text();
+        const set = new Set(txt.split(/\s+/).filter(Boolean));
+        if (set.size > 100) {
+          torSet = set;
+          torExp = Date.now() + 600000;
+        }
+      }
     }
-    return torSet.has(ip);
+    if (torSet && torSet.has(ip)) return true;
+    const o = await getJson(`https://onionoo.torproject.org/details?search=${encodeURIComponent(ip)}&fields=flags,running`);
+    return Boolean(o?.relays?.some((x) => x.running && x.flags?.includes("Exit")));
   } catch { return false; }
 }
 
 async function getJson(url) {
   try {
     const r = await fetch(url, { signal: AbortSignal.timeout(3000) });
-    return await r.json();
+    return r.ok ? await r.json() : null;
   } catch { return null; }
 }
 
@@ -156,13 +190,4 @@ async function getGeo(ip) {
     const parts = [...new Set([ad.nation, ad.province, ad.city, ad.district].filter(Boolean))];
     const ispName = a?.isp || "";
     const reg = parts.join(" / ") + (ispName ? ` · ${ispName}` : "");
-    return { region: reg, isp: a?.as ? `${a.as}${ispName ? " · " + ispName : ""}` : ispName || "未知", isProxy, isCN: false };
-  }
-
-  if (a?.status === "success") {
-    const reg = [a.country, a.regionName, a.city, a.district].filter(Boolean).join(" / ") + (a.isp ? ` · ${a.isp}` : "");
-    return { region: reg, isp: a.as ? `${a.as}${a.isp ? " · " + a.isp : ""}` : a.isp || "未知", isProxy, isCN: false };
-  }
-
-  return { region: "未知", isp: "未知", isProxy, isCN: false };
-}
+    return 
