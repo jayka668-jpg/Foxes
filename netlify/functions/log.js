@@ -64,6 +64,10 @@ exports.handler = async (event) => {
   const isSplitVpn = !isTor && ((!exitGeo.isCN && Boolean(realGeo?.isCN)) || cnSplit);
   const isGlobalVpn = !isTor && !isSplitVpn && !exitGeo.isCN && (exitGeo.isProxy || tz === "Asia/Shanghai" || /^zh/i.test(lang));
   const isVpn = isSplitVpn || isGlobalVpn;
+  const isBotPool = !isTor && !isSplitVpn && exitGeo.isCN && (
+    realIps.length >= 3 ||
+    /Amazon|AWS|Alibaba|Tencent|Huawei|UCloud|ByteDance/i.test(exitGeo.isp)
+  );
 
 
   let path = "/";
@@ -96,7 +100,15 @@ exports.handler = async (event) => {
       `🗺️ 出口地区：${exitGeo.region}`,
       `🏢 出口网络：${exitGeo.isp}`
     );
+    } else if (isBotPool) {
+    lines.push(
+      `🤖 连接类型：疑似云端爬虫 / 机房代理`,
+      `📍 出口及代理池 IP：${[exitIp, ...realIps].join(", ")}`,
+      `🧭 归属地：${exitGeo.region}`,
+      `🏢 机房网络：${exitGeo.isp}`
+    );
   } else {
+
     const allReal = [...new Set([exitIp, ...realIps])].join(", ");
     lines.push(
       `✅ 连接类型：直连真实 IP`,
